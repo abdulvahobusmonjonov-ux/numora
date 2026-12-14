@@ -1,0 +1,30 @@
+# Render Blueprint for the API server (Express).
+# The frontend is hosted on Vercel; see vercel.json and README.md.
+services:
+  - type: web
+    name: numora-api
+    runtime: node
+    # A persistent disk requires a paid instance type; "free" has no disk.
+    plan: starter
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: numora-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      # Trust only Render's load balancer. See README "Proxy hops" before changing.
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SESSION_SECRET
+        generateValue: true
+      # Set these two in the Render dashboard; they are only read on first start.
+      - key: INITIAL_SUPER_ADMIN_USERNAME
+        sync: false
+      - key: INITIAL_SUPER_ADMIN_PASSWORD
+        sync: false
