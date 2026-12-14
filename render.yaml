@@ -1,29 +1,27 @@
-# Render Blueprint for the API server (Express).
+# Render Blueprint for the API server (Express) on the Free plan.
 # The frontend is hosted on Vercel; see vercel.json and README.md.
+# Data lives in Neon PostgreSQL (DATABASE_URL), so no persistent disk is needed.
 services:
   - type: web
     name: numora-api
     runtime: node
-    # A persistent disk requires a paid instance type; "free" has no disk.
-    plan: starter
+    plan: free
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /api/health
-    disk:
-      name: numora-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATA_DIR
-        value: /var/data
+      # Neon connection string (includes ?sslmode=require). Secret: set it in the
+      # Render dashboard when prompted; it is never stored in this file or in Git.
+      - key: DATABASE_URL
+        sync: false
       # Trust only Render's load balancer. See README "Proxy hops" before changing.
       - key: TRUST_PROXY
         value: "1"
       - key: SESSION_SECRET
         generateValue: true
-      # Set these two in the Render dashboard; they are only read on first start.
+      # Set these two in the Render dashboard; they are only used if the database has no Super Admin yet.
       - key: INITIAL_SUPER_ADMIN_USERNAME
         sync: false
       - key: INITIAL_SUPER_ADMIN_PASSWORD

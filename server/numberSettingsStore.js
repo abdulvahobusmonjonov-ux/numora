@@ -1,29 +1,46 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-/**
- * Fictional test codes only: a letter prefix ending in "-" plus 8 zero-padded
- * digits, e.g. 00077889. The letters and hyphen mean a code can never be
- * mistaken for (or pasted as) a real numeric device IMEI.
- */
-export const DEMO_PREFIX = ''
-export const DEMO_PREFIX_PATTERN = /^[A-Z]{2,12}-$/
-export const DEMO_DIGITS = 8
+/** Fictional test codes: a configurable 9-digit prefix plus a 5-digit sequence. */
+export const DEFAULT_PREFIX = '866887046'
+export const PREFIX_PATTERN = /^\d{9}$/
+export const SUFFIX_DIGITS = 5
 
-/** Returns the prefix if it is a fictional letter prefix, otherwise . */
-export const sanitizeDemoPrefix = (prefix) =>
-  typeof prefix === 'string' && DEMO_PREFIX_PATTERN.test(prefix) ? prefix : DEMO_PREFIX
+/** Returns a valid numeric test prefix, or the project default. */
+export const sanitizeNumberPrefix = (prefix) =>
+  typeof prefix === 'string' && PREFIX_PATTERN.test(prefix) ? prefix : DEFAULT_PREFIX
 
-export const formatDemoCode = (prefix, value) =>
-  `${sanitizeDemoPrefix(prefix)}${String(value).padStart(DEMO_DIGITS, '0')}`
+export const formatTestCode = (prefix, value) =>
+  `${sanitizeNumberPrefix(prefix)}${String(value).padStart(SUFFIX_DIGITS, '0')}`
 
 export const DEFAULT_NUMBER_SETTINGS = {
-  customPrefix: DEMO_PREFIX,
-  sequentialSuffix: '77889',
-  customCode: formatDemoCode(DEMO_PREFIX, 77889),
-  startingNumber: 77889,
-  prefix: DEMO_PREFIX,
-  nextCursor: 77889,
+  customPrefix: DEFAULT_PREFIX,
+  sequentialSuffix: '78299',
+  customCode: formatTestCode(DEFAULT_PREFIX, 78299),
+  startingNumber: 78299,
+  prefix: DEFAULT_PREFIX,
+  nextCursor: 78299,
+}
+
+/** Shared by the JSON-file store and the PostgreSQL store (server/pgStores.js). */
+export function normalizeNumberSettings(data = {}) {
+    // Older saved data used DEMO-; switch to the new numeric default and keep its sequence/cursor.
+    const customPrefix = sanitizeNumberPrefix(typeof data.customPrefix === 'string' ? data.customPrefix : data.prefix)
+    const sequentialSuffix = typeof data.sequentialSuffix === 'string'
+      ? data.sequentialSuffix.padStart(5, '0').slice(-5)
+      : String(typeof data.startingNumber === 'number' ? data.startingNumber : DEFAULT_NUMBER_SETTINGS.startingNumber).padStart(SUFFIX_DIGITS, '0').slice(-SUFFIX_DIGITS)
+    const startingNumber = Number(sequentialSuffix)
+    const nextCursor = Number.isInteger(data.nextCursor)
+      ? ((data.nextCursor % 100000) + 100000) % 100000
+      : startingNumber
+    return {
+      customPrefix,
+      sequentialSuffix,
+      customCode: formatTestCode(customPrefix, startingNumber),
+      startingNumber,
+      prefix: customPrefix,
+      nextCursor,
+    }
 }
 
 export function createNumberSettingsStore(file) {
@@ -35,25 +52,7 @@ export function createNumberSettingsStore(file) {
     return run
   }
 
-  function normalize(data = {}) {
-    // Older saved data may hold a numeric prefix; it is replaced with  (the cursor is kept).
-    const customPrefix = sanitizeDemoPrefix(typeof data.customPrefix === 'string' ? data.customPrefix : data.prefix)
-    const sequentialSuffix = typeof data.sequentialSuffix === 'string'
-      ? data.sequentialSuffix.padStart(5, '0').slice(-5)
-      : String(typeof data.startingNumber === 'number' ? data.startingNumber : DEFAULT_NUMBER_SETTINGS.startingNumber).padStart(5, '0').slice(-5)
-    const startingNumber = Number(sequentialSuffix)
-    const nextCursor = Number.isInteger(data.nextCursor)
-      ? ((data.nextCursor % 100000) + 100000) % 100000
-      : startingNumber
-    return {
-      customPrefix,
-      sequentialSuffix,
-      customCode: formatDemoCode(customPrefix, startingNumber),
-      startingNumber,
-      prefix: customPrefix,
-      nextCursor,
-    }
-  }
+  const normalize = normalizeNumberSettings
 
   async function readRaw() {
     try {
@@ -98,7 +97,7 @@ export function createNumberSettingsStore(file) {
       const numbers = []
       let cursor = settings.nextCursor
       for (let index = 0; index < count; index += 1) {
-        numbers.push(formatDemoCode(settings.customPrefix, cursor))
+        numbers.push(formatTestCode(settings.customPrefix, cursor))
         cursor = (cursor + 1) % 100000
       }
       const updated = { ...settings, nextCursor: cursor }

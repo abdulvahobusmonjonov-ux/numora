@@ -14,8 +14,10 @@ export class ConfigError extends Error {}
  * Never includes secrets in error messages.
  *
  * Local development: 127.0.0.1:3001, data in ./data.
- * Production (NODE_ENV=production, e.g. Render): 0.0.0.0:$PORT, DATA_DIR required
+ * Production (NODE_ENV=production, e.g. Render): 0.0.0.0:$PORT, and either
+ * DATABASE_URL (PostgreSQL, e.g. Neon) or DATA_DIR (persistent disk) is required
  * so the admin account is never written to an ephemeral filesystem by accident.
+ * When DATABASE_URL is set it is used for storage; otherwise JSON files in DATA_DIR / ./data.
  */
 export function loadConfig(env = process.env) {
   const production = env.NODE_ENV === 'production'
@@ -30,10 +32,23 @@ export function loadConfig(env = process.env) {
     throw new ConfigError('SESSION_SECRET must be set to a random value of at least 32 characters.')
   }
 
-  if (production && !env.DATA_DIR) {
+  const databaseUrl = env.DATABASE_URL?.trim() || null
+  if (databaseUrl) {
+    let protocol = ''
+    try {
+      protocol = new URL(databaseUrl).protocol
+    } catch {
+      // reported below without echoing the value
+    }
+    if (protocol !== 'postgres:' && protocol !== 'postgresql:') {
+      throw new ConfigError('DATABASE_URL must be a postgres:// or postgresql:// connection string.')
+    }
+  }
+
+  if (production && !databaseUrl && !env.DATA_DIR) {
     throw new ConfigError(
-      'DATA_DIR must be set in production to a persistent directory (e.g. a Render disk mounted at /var/data). ' +
-        'Without it, the Super Admin account would be lost or reset on every restart and redeploy.',
+      'DATABASE_URL or DATA_DIR must be set in production: DATABASE_URL for PostgreSQL (e.g. Neon), ' +
+        'or DATA_DIR for a persistent disk. Without either, the Super Admin account would be lost or reset on every restart and redeploy.',
     )
   }
   const dataDirectory = env.DATA_DIR || LOCAL_DATA_DIR
@@ -54,6 +69,7 @@ export function loadConfig(env = process.env) {
     port,
     host,
     sessionSecret: secret,
+    databaseUrl,
     dataFile,
     numberSettingsFile,
     trustProxy,

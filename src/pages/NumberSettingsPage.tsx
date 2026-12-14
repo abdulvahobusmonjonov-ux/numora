@@ -1,6 +1,6 @@
 import { Hash, LockKeyhole, RotateCcw, Save, ShieldCheck } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type WheelEvent, type TouchEvent, type KeyboardEvent } from 'react'
-import { DEFAULT__SETTINGS, DEMO_PREFIX_PATTERN, saveSettings } from '../lib/identifiers'
+import { DEFAULT__SETTINGS, PREFIX_PATTERN, saveSettings } from '../lib/identifiers'
 import { PageHeader } from '../components/ui/PageHeader'
 
 function DigitColumn({ digit, onChange, label }: { digit: number; onChange: (digit: number) => void; label: string }) {
@@ -77,12 +77,12 @@ export function NumberSettingsPage() {
       .then((response) => response.ok ? response.json() : null)
       .then((data) => {
         if (!data) return
-        if (typeof data.customPrefix === 'string' && DEMO_PREFIX_PATTERN.test(data.customPrefix)) setCustomPrefix(data.customPrefix)
+        if (typeof data.customPrefix === 'string' && PREFIX_PATTERN.test(data.customPrefix)) setCustomPrefix(data.customPrefix)
         if (typeof data.sequentialSuffix === 'string') setSequentialSuffix(data.sequentialSuffix.padStart(5, '0').slice(-5))
       })
   }, [])
 
-  const livePreview = `${customPrefix}${sequentialSuffix.padStart(8, '0')}`
+  const livePreview = `${customPrefix}${sequentialSuffix.padStart(5, '0')}`
   const suffixDigits = Array.from({ length: 5 }, (_, index) => Number(sequentialSuffix[index] ?? '0'))
 
   const verifyPassword = async (event: FormEvent) => {
@@ -112,8 +112,8 @@ export function NumberSettingsPage() {
     event.preventDefault()
     setMessage(null)
 
-    if (!DEMO_PREFIX_PATTERN.test(customPrefix)) {
-      setMessage({ tone: 'error', text: 'Prefix must be 2–12 letters followed by a hyphen, e.g. .' })
+    if (!PREFIX_PATTERN.test(customPrefix)) {
+      setMessage({ tone: 'error', text: 'Prefix must contain exactly 9 digits, e.g. 866887046.' })
       return
     }
     if (!/^\d{5}$/.test(sequentialSuffix)) {
@@ -193,7 +193,7 @@ export function NumberSettingsPage() {
   if (!verified) {
     return (
       <div className="flex flex-col gap-6 sm:gap-8">
-        <PageHeader title="Number Settings" description="Protected Super Admin settings for fictional DEMO/test identifiers." />
+        <PageHeader title="Number Settings" description="Protected Super Admin settings for fictional test numbers." />
         <form onSubmit={verifyPassword} className="surface mx-auto w-full max-w-xl rounded-3xl p-5 sm:p-7">
           <div className="mb-6 flex items-center gap-3">
             <div className="grid size-11 place-items-center rounded-2xl border border-brand-400/15 bg-brand-500/[0.08] text-brand-400"><ShieldCheck className="size-5" /></div>
@@ -210,12 +210,12 @@ export function NumberSettingsPage() {
 
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
-      <PageHeader title="Number Settings" description="Configure fictional DEMO/test identifiers for the Generator." />
+      <PageHeader title="Number Settings" description="Configure the Generator's numeric prefix and starting sequence." />
       <form onSubmit={saveNumberSettings} className="grid gap-5 lg:grid-cols-2">
         <section className="surface rounded-3xl p-5">
-          <div className="mb-5 flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl border border-brand-400/15 bg-brand-500/[0.08] text-brand-400"><Hash className="size-4" /></div><div><p className="font-semibold text-ink-100">Custom Prefix</p><p className="text-xs text-ink-400">Fictional letter prefix ending in a hyphen</p></div></div>
+          <div className="mb-5 flex items-center gap-3"><div className="grid size-9 place-items-center rounded-xl border border-brand-400/15 bg-brand-500/[0.08] text-brand-400"><Hash className="size-4" /></div><div><p className="font-semibold text-ink-100">Custom Prefix</p><p className="text-xs text-ink-400">Enter the 9-digit test number prefix</p></div></div>
           <label htmlFor="custom-prefix" className="mb-2 block text-xs font-medium text-ink-300">Custom Prefix</label>
-          <input id="custom-prefix" maxLength={13} value={customPrefix} onChange={(event) => setCustomPrefix(event.target.value.toUpperCase().replace(/[^A-Z-]/g, ''))} placeholder="" className="h-11 w-full rounded-xl border border-white/[0.08] bg-ink-950/50 px-4 font-mono text-sm text-ink-100 outline-none focus:border-brand-400/50" />
+          <input id="custom-prefix" inputMode="numeric" maxLength={9} value={customPrefix} onChange={(event) => setCustomPrefix(event.target.value.replace(/\D/g, '').slice(0, 9))} placeholder="866887046" className="h-11 w-full rounded-xl border border-white/[0.08] bg-ink-950/50 px-4 font-mono text-sm text-ink-100 outline-none focus:border-brand-400/50" />
         </section>
 
         <section className="surface rounded-3xl p-5">

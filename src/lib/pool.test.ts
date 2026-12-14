@@ -6,8 +6,8 @@ const shown = (s: GeneratorState) => [s.pair.a, s.pair.b]
 describe('code pool', () => {
   it('starts at the saved suffix and steps by 1', () => {
     const s = createInitialState()
-    expect(shown(s)).toEqual([77889, 77890])
-    expect(s.nextFresh).toBe(77891)
+    expect(shown(s)).toEqual([78299, 78300])
+    expect(s.nextFresh).toBe(78301)
     expect(s.pool).toEqual([])
   })
 
@@ -17,31 +17,31 @@ describe('code pool', () => {
     expect(isFullyCopied(s)).toBe(true)
     const { state, returned } = advance(s)
     expect(returned).toEqual([])
-    expect(shown(state)).toEqual([77891, 77892])
+    expect(shown(state)).toEqual([78301, 78302])
     expect(state.pool).toEqual([])
   })
 
   it('skipping an untouched pair returns both codes, which come back later', () => {
     let s = createInitialState()
     const first = advance(s)
-    expect(first.returned).toEqual([77889, 77890])
+    expect(first.returned).toEqual([78299, 78300])
     s = first.state
-    expect(shown(s)).toEqual([77891, 77892]) // never the same pair right after a skip
-    expect(s.pool).toEqual([77889, 77890])
+    expect(shown(s)).toEqual([78301, 78302]) // never the same pair right after a skip
+    expect(s.pool).toEqual([78299, 78300])
 
     s = advance(s).state
-    expect(shown(s)).toEqual([77889, 77890]) // returned codes reissued, nothing wasted
-    expect(s.pool).toEqual([77891, 77892])
-    expect(s.nextFresh).toBe(77893)
+    expect(shown(s)).toEqual([78299, 78300]) // returned codes reissued, nothing wasted
+    expect(s.pool).toEqual([78301, 78302])
+    expect(s.nextFresh).toBe(78303)
   })
 
   it('skipping after copying one code keeps it used and returns only the other', () => {
     let s = markCopied(createInitialState(), 'a')
     const { state, returned } = advance(s)
-    expect(returned).toEqual([77890])
-    expect(state.pool).toEqual([77890])
-    s = advance(state).state // skip again: 77890 comes back, 77889 never does
-    expect(shown(s)).toEqual([77890, 77893])
+    expect(returned).toEqual([78300])
+    expect(state.pool).toEqual([78300])
+    s = advance(state).state // skip again: 78300 comes back, 78299 never does
+    expect(shown(s)).toEqual([78300, 78303])
   })
 
   it('copying the same code twice changes nothing', () => {

@@ -35,7 +35,7 @@ async function loadApp() {
 }
 
 const card = () => screen.getByRole('region', { name: 'Current pair' })
-const shown = () => within(card()).getAllByLabelText(/^\d{8}$/).map((element) => element.getAttribute('aria-label'))
+const shown = () => within(card()).getAllByLabelText(/^\d{14}$/).map((element) => element.getAttribute('aria-label'))
 const openConsumed = async () => {
   fireEvent.click(screen.getAllByRole('button', { name: /Consumed/ })[0])
   await screen.findByRole('heading', { name: 'Consumed' })
@@ -47,24 +47,24 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-describe('authenticated  dashboard', () => {
+describe('authenticated test-code dashboard', () => {
   it('shows the dashboard after an authenticated session is restored', async () => {
     await loadApp()
     expect(screen.getAllByText('IMEI').length).toBeGreaterThan(0)
     expect(screen.getAllByRole('button', { name: /Generator/ }).length).toBeGreaterThan(0)
-    expect(shown()).toEqual(['00077889', '00077890'])
+    expect(shown()).toEqual(['86688704678299', '86688704678300'])
   })
 
-  it('copies individual  identifiers and COPY BOTH correctly', async () => {
+  it('copies individual DEMO identifiers and COPY BOTH correctly', async () => {
     const user = userEvent.setup()
     await loadApp()
     await user.click(screen.getByRole('button', { name: 'Copy code A' }))
-    expect(clipboard).toEqual(['00077889'])
+    expect(clipboard).toEqual(['86688704678299'])
     await user.click(screen.getByRole('button', { name: /COPY BOTH/ }))
-    expect(clipboard.at(-1)).toBe('00077889\n00077890')
+    expect(clipboard.at(-1)).toBe('86688704678299\n86688704678300')
   })
 
-  it('clears consumed  history only after confirmation', async () => {
+  it('clears consumed DEMO history only after confirmation', async () => {
     const user = userEvent.setup()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await loadApp()
@@ -74,19 +74,19 @@ describe('authenticated  dashboard', () => {
     expect(await screen.findByText('No consumed codes yet.')).toBeInTheDocument()
   })
 
-  it('filters  history and supports clearing search', async () => {
+  it('filters DEMO history and supports clearing search', async () => {
     const user = userEvent.setup()
     await loadApp()
     await user.click(screen.getByRole('button', { name: /COPY BOTH/ }))
     await openConsumed()
     const search = screen.getByRole('searchbox', { name: 'Search consumed codes' })
-    await user.type(search, '77890')
-    expect(screen.getAllByLabelText(/^\d{8}$/)).toHaveLength(1)
+    await user.type(search, '78300')
+    expect(screen.getAllByLabelText(/^\d{14}$/)).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(search).toHaveValue('')
   })
 
-  it('shows No results found for unmatched  searches', async () => {
+  it('shows No results found for unmatched DEMO searches', async () => {
     const user = userEvent.setup()
     await loadApp()
     await user.click(screen.getByRole('button', { name: /COPY BOTH/ }))

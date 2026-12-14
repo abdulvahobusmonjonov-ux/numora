@@ -5,7 +5,7 @@ import session from 'express-session'
 import helmet from 'helmet'
 import { BCRYPT_ROUNDS } from './adminStore.js'
 import { USERNAME_PATTERN } from './config.js'
-import { DEFAULT_NUMBER_SETTINGS, DEMO_PREFIX_PATTERN, formatDemoCode } from './numberSettingsStore.js'
+import { DEFAULT_NUMBER_SETTINGS, PREFIX_PATTERN, formatTestCode } from './numberSettingsStore.js'
 
 const MIN_PASSWORD_LENGTH = 12
 /** bcrypt only uses the first 72 bytes of a password; reject longer ones instead of silently truncating. */
@@ -35,7 +35,7 @@ export function createApp({ store, numberSettingsStore, sessionSecret, productio
       const numbers = []
       let cursor = fallbackNumberSettings.nextCursor
       for (let index = 0; index < count; index += 1) {
-        numbers.push(formatDemoCode(fallbackNumberSettings.customPrefix, cursor))
+        numbers.push(formatTestCode(fallbackNumberSettings.customPrefix, cursor))
         cursor = (cursor + 1) % 100000
       }
       fallbackNumberSettings = { ...fallbackNumberSettings, nextCursor: cursor }
@@ -240,8 +240,8 @@ export function createApp({ store, numberSettingsStore, sessionSecret, productio
 
       customPrefix = customPrefix.trim().toUpperCase()
       sequentialSuffix = sequentialSuffix.trim()
-      if (!DEMO_PREFIX_PATTERN.test(customPrefix)) {
-        return res.status(400).json({ error: 'Prefix must be 2–12 letters followed by a hyphen, e.g. .' })
+      if (!PREFIX_PATTERN.test(customPrefix)) {
+        return res.status(400).json({ error: 'Prefix must contain exactly 9 digits, e.g. 866887046.' })
       }
       if (!/^\d{5}$/.test(sequentialSuffix)) {
         return res.status(400).json({ error: 'Sequential suffix must contain exactly 5 digits.' })
@@ -254,7 +254,7 @@ export function createApp({ store, numberSettingsStore, sessionSecret, productio
       const settings = {
         customPrefix,
         sequentialSuffix,
-        customCode: formatDemoCode(customPrefix, Number(sequentialSuffix)),
+        customCode: formatTestCode(customPrefix, Number(sequentialSuffix)),
         startingNumber: Number(sequentialSuffix),
         prefix: customPrefix,
       }

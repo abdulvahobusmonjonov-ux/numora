@@ -1,4 +1,4 @@
-import { CODE_PREFIX } from '../../lib/identifiers'
+import { getSettings } from '../../lib/identifiers'
 import { cn } from '../../lib/format'
 
 interface IdentifierValueProps {
@@ -13,8 +13,9 @@ interface IdentifierValueProps {
  * copied. A click selects the whole code.
  */
 export function IdentifierValue({ code, className, struck }: IdentifierValueProps) {
-  const hasPrefix = code.startsWith(CODE_PREFIX)
-  const digits = hasPrefix ? code.slice(CODE_PREFIX.length) : code
+  const prefix = getSettings().customPrefix
+  const hasPrefix = code.startsWith(prefix)
+  const digits = hasPrefix ? code.slice(prefix.length) : code
   return (
     <span
       aria-label={code}
@@ -24,7 +25,7 @@ export function IdentifierValue({ code, className, struck }: IdentifierValueProp
         className,
       )}
     >
-      {hasPrefix && <span className={cn(!struck && 'text-accent-400')}>{CODE_PREFIX}</span>}
+      {hasPrefix && <span className={cn(!struck && 'text-accent-400')}>{prefix}</span>}
       {digits}
     </span>
   )

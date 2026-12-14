@@ -33,7 +33,7 @@ See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rule
 
 # Numora
 
-Numora is a local fictional  identifier dashboard. Generated identifiers use the `-` prefix and are not device IMEI numbers.
+Numora is a fictional test-code dashboard. Generated values use a configurable 9-digit prefix (default `866887046`) and a sequential 5-digit suffix; update the prefix and starting suffix in **Number Settings**. These demo values are not used to modify device identities.
 
 ## Local setup
 
@@ -61,12 +61,29 @@ The app runs through Vite and proxies `/api` requests to the local Express serve
 
 The initial Super Admin is created once and stored as a bcrypt password hash in `data/admin.json`. Restarting the app does not reset changed credentials. Keep `.env` private and do not commit `data/admin.json`.
 
-## Deployment (GitHub → Vercel + Render)
+## Deployment (GitHub → Vercel + Render Free + Neon)
 
 ```
 Browser ──HTTPS──> Vercel (static React app)
-                     └─ rewrite /api/* ──HTTPS──> Render (Express API) ──> persistent disk /var/data/admin.json
+                     └─ rewrite /api/* ──HTTPS──> Render Free (Express API) ──TLS──> Neon PostgreSQL
 ```
+
+Storage is chosen by `DATABASE_URL`: set → PostgreSQL (tables `super_admin` and `number_settings`,
+created automatically on start); unset → JSON files in `./data` (local development and tests).
+
+### 0. Neon (database) and one-time data import
+
+1. Create a Neon project and copy its connection string (it ends in `?sslmode=require`).
+2. Optional: copy your current local account and Number Settings into Neon. Set the URL **in the shell
+   only** — never in `.env`, or local development would use the production database:
+
+   ```powershell
+   $env:DATABASE_URL = '<Neon connection string>'; npm run db:migrate; Remove-Item Env:DATABASE_URL
+   ```
+
+   This creates the tables and copies `data/admin.json` (bcrypt hash only) and `data/number-settings.json`
+   into empty tables. It never overwrites rows that exist and never changes or deletes the JSON files, so it
+   is safe to run again. If you skip it, Render creates the admin from `INITIAL_SUPER_ADMIN_*` on first start.
 
 The browser only ever talks to the Vercel domain. `vercel.json` forwards `/api/*` to Render, so the
 session cookie is first-party (`HttpOnly; Secure; SameSite=Strict`, no `Domain`) and no CORS is needed.
@@ -80,15 +97,14 @@ Use the Blueprint in `render.yaml`, or create a Web Service manually with:
 | Build command | `npm ci` |
 | Start command | `npm start` |
 | Health check path | `/api/health` |
-| Instance type | a paid type (persistent disks are not available on Free) |
-| Disk | mount path `/var/data`, 1 GB |
+| Instance type | Free (no disk needed) |
 
 Environment variables:
 
 | Variable | Value |
 |---|---|
 | `NODE_ENV` | `production` |
-| `DATA_DIR` | `/var/data` (the disk mount; the server refuses to start without it in production) |
+| `DATABASE_URL` | Neon connection string — secret, set in the dashboard (the server refuses to start in production without it or `DATA_DIR`) |
 | `SESSION_SECRET` | long random value (Blueprint generates one) |
 | `INITIAL_SUPER_ADMIN_USERNAME` | first admin username |
 | `INITIAL_SUPER_ADMIN_PASSWORD` | first admin password, 12+ characters |
@@ -96,9 +112,11 @@ Environment variables:
 
 `PORT` is set by Render automatically; the server binds `0.0.0.0` in production.
 
-The initial admin is created **once**, on the first start, as a bcrypt hash in `/var/data/admin.json`.
-After that, the `INITIAL_SUPER_ADMIN_*` variables are ignored (you can delete them), and credential changes
-made in Settings survive restarts and redeploys because they live on the disk.
+If the database has no Super Admin, one is created **once**, on the first start, as a bcrypt hash in the
+`super_admin` table. After that, the `INITIAL_SUPER_ADMIN_*` variables are ignored (you can delete them), and
+credential changes made in Settings survive restarts and redeploys because they live in Neon.
+
+Render Free sleeps after about 15 minutes without traffic; the first request afterwards takes a while to wake it.
 
 ### 2. Vercel (frontend)
 
@@ -114,5 +132,6 @@ users together (5 failed attempts per 15 minutes), which is a safe default for a
 
 ### Notes
 
-- Sessions are kept in memory: a restart or redeploy signs the admin out (credentials are unaffected).
-- Never commit `.env` or `data/admin.json`; both are in `.gitignore`.
+- Sessions are kept in memory: a restart, redeploy or Render Free sleep signs the admin out (credentials are unaffected).
+- Never commit `.env`, `data/admin.json`, `data/number-settings.json` or a database URL; the files are in `.gitignore`.
+- `npm test` uses JSON files in a temp folder and an in-memory Postgres emulator (pg-mem); it never needs `DATABASE_URL`.

@@ -18,8 +18,24 @@ describe('loadConfig', () => {
     expect(config.dataFile).toBe(join('/var/data', 'admin.json'))
   })
 
-  it('refuses to run in production without a persistent DATA_DIR', () => {
-    expect(() => loadConfig({ NODE_ENV: 'production', SESSION_SECRET: SECRET })).toThrow(/DATA_DIR must be set/)
+  it('refuses to run in production without DATABASE_URL or a persistent DATA_DIR', () => {
+    expect(() => loadConfig({ NODE_ENV: 'production', SESSION_SECRET: SECRET })).toThrow(/DATABASE_URL or DATA_DIR must be set/)
+  })
+
+  it('accepts DATABASE_URL in production without DATA_DIR, and uses JSON files when it is unset', () => {
+    const url = 'postgresql://user:pw@example.neon.tech/db?sslmode=require'
+    expect(loadConfig({ NODE_ENV: 'production', SESSION_SECRET: SECRET, DATABASE_URL: url }).databaseUrl).toBe(url)
+    expect(loadConfig({ SESSION_SECRET: SECRET }).databaseUrl).toBeNull()
+  })
+
+  it('rejects an invalid DATABASE_URL without echoing it', () => {
+    try {
+      loadConfig({ SESSION_SECRET: SECRET, DATABASE_URL: 'mysql://user:secret-pw@host/db' })
+      expect.unreachable()
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConfigError)
+      expect(error.message).not.toContain('secret-pw')
+    }
   })
 
   it('rejects missing, short or example session secrets without echoing them', () => {
