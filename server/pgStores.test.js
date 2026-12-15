@@ -50,7 +50,7 @@ describe('initDatabase', () => {
     const adminFile = join(dir, 'admin.json')
     const numberSettingsFile = join(dir, 'number-settings.json')
     await writeFile(adminFile, JSON.stringify(admin))
-    await writeFile(numberSettingsFile, JSON.stringify({ customPrefix: 'DEMO-', sequentialSuffix: '77339', nextCursor: 77373 }))
+    await writeFile(numberSettingsFile, JSON.stringify({ customPrefix: '866887046', sequentialSuffix: '77339', nextCursor: 77373 }))
     const before = [await readFile(adminFile, 'utf8'), await readFile(numberSettingsFile, 'utf8')]
 
     expect(await initDatabase(pool, { adminFile, numberSettingsFile })).toEqual({ adminImported: true, numberSettingsImported: true })
@@ -59,7 +59,7 @@ describe('initDatabase', () => {
     const stored = await createPgAdminStore(pool).read()
     expect(stored).toMatchObject({ id: 'admin-1', username: 'superadmin', passwordHash, role: 'super-admin' })
     expect(await bcrypt.compare('existing-password-123', stored.passwordHash)).toBe(true)
-    expect(await createPgNumberSettingsStore(pool).read()).toMatchObject({ customPrefix: '866887046', sequentialSuffix: '77339', nextCursor: 77373 })
+    expect(await createPgNumberSettingsStore(pool).read()).toMatchObject({ customPrefix: 'DEMO-', sequentialSuffix: '77339', nextCursor: 77373 })
     expect([await readFile(adminFile, 'utf8'), await readFile(numberSettingsFile, 'utf8')]).toEqual(before)
   })
 
@@ -109,7 +109,7 @@ describe('Express app on PostgreSQL storage', () => {
       expect((await session.json()).user.username).toBe('superadmin')
       const pair = await (await fetch(`${base}/api/generator/pair`, { method: 'POST' })).json()
       expect(pair.numbers).toHaveLength(2)
-      expect(pair.numbers).toEqual(['86688704678299', '86688704678300'])
+      expect(pair.numbers).toEqual(['DEMO-00078299', 'DEMO-00078300'])
     } finally {
       await new Promise((resolve) => server.close(resolve))
     }
@@ -120,20 +120,20 @@ describe('PostgreSQL number settings store', () => {
   it('issues sequential codes, persists updates, and resets to defaults', async () => {
     await initDatabase(pool)
     const store = createPgNumberSettingsStore(pool)
-    await store.update({ customPrefix: '123456789', sequentialSuffix: '99998' })
-    expect((await store.issue(2)).numbers).toEqual(['12345678999998', '12345678999999'])
-    expect((await store.issue(2)).numbers).toEqual(['12345678900000', '12345678900001'])
+    await store.update({ customPrefix: 'TEST-', sequentialSuffix: '99998' })
+    expect((await store.issue(2)).numbers).toEqual(['TEST-00099998', 'TEST-00099999'])
+    expect((await store.issue(2)).numbers).toEqual(['TEST-00000000', 'TEST-00000001'])
     expect((await store.read()).nextCursor).toBe(2)
 
     const reset = await store.reset()
     expect(await store.read()).toMatchObject({ customPrefix: reset.customPrefix, startingNumber: 78299, nextCursor: 78299 })
   })
 
-  it('migrates a legacy DEMO prefix and retains its persisted cursor', async () => {
+  it('replaces a numeric prefix with DEMO- and retains the persisted cursor', async () => {
     await initDatabase(pool)
-    await pool.query(`UPDATE number_settings SET custom_prefix = 'DEMO-', next_cursor = 77357 WHERE slot = 1`)
+    await pool.query(`UPDATE number_settings SET custom_prefix = '866887046', next_cursor = 77357 WHERE slot = 1`)
     await initDatabase(pool)
     const { numbers } = await createPgNumberSettingsStore(pool).issue(2)
-    expect(numbers).toEqual(['86688704677357', '86688704677358'])
+    expect(numbers).toEqual(['DEMO-00077357', 'DEMO-00077358'])
   })
 })

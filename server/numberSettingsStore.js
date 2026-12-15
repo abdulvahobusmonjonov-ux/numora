@@ -1,12 +1,17 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
-/** Fictional test codes: a configurable 9-digit prefix plus a 5-digit sequence. */
-export const DEFAULT_PREFIX = '866887046'
-export const PREFIX_PATTERN = /^\d{9}$/
-export const SUFFIX_DIGITS = 5
+/**
+ * Fictional DEMO test codes only: a letter prefix ending in "-" plus 8
+ * zero-padded digits, e.g. DEMO-00078299. The letters and hyphen mean a code
+ * can never be a real numeric device IMEI. Numeric prefixes are never accepted
+ * or produced: any non-letter prefix (also in old saved data) becomes DEMO-.
+ */
+export const DEFAULT_PREFIX = 'DEMO-'
+export const PREFIX_PATTERN = /^[A-Z]{2,12}-$/
+export const SUFFIX_DIGITS = 8
 
-/** Returns a valid numeric test prefix, or the project default. */
+/** Returns a valid fictional letter prefix, or DEMO-. */
 export const sanitizeNumberPrefix = (prefix) =>
   typeof prefix === 'string' && PREFIX_PATTERN.test(prefix) ? prefix : DEFAULT_PREFIX
 
@@ -24,11 +29,11 @@ export const DEFAULT_NUMBER_SETTINGS = {
 
 /** Shared by the JSON-file store and the PostgreSQL store (server/pgStores.js). */
 export function normalizeNumberSettings(data = {}) {
-    // Older saved data used DEMO-; switch to the new numeric default and keep its sequence/cursor.
+    // Saved data with a numeric prefix is switched to DEMO-; its sequence and cursor are kept.
     const customPrefix = sanitizeNumberPrefix(typeof data.customPrefix === 'string' ? data.customPrefix : data.prefix)
     const sequentialSuffix = typeof data.sequentialSuffix === 'string'
       ? data.sequentialSuffix.padStart(5, '0').slice(-5)
-      : String(typeof data.startingNumber === 'number' ? data.startingNumber : DEFAULT_NUMBER_SETTINGS.startingNumber).padStart(SUFFIX_DIGITS, '0').slice(-SUFFIX_DIGITS)
+      : String(typeof data.startingNumber === 'number' ? data.startingNumber : DEFAULT_NUMBER_SETTINGS.startingNumber).padStart(5, '0').slice(-5)
     const startingNumber = Number(sequentialSuffix)
     const nextCursor = Number.isInteger(data.nextCursor)
       ? ((data.nextCursor % 100000) + 100000) % 100000

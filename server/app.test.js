@@ -316,19 +316,19 @@ describe('number settings', () => {
     expect((await c.request('GET', '/api/settings/numbers')).status).toBe(401)
   })
 
-  it('verifies the password and saves numeric test settings', async () => {
+  it('verifies the password and saves fictional DEMO settings', async () => {
     const c = (await start()).client()
     await c.login()
     expect((await c.request('POST', '/api/settings/numbers/verify', { password: 'wrong-password' })).status).toBe(401)
     expect((await c.request('POST', '/api/settings/numbers/verify', { password: PASSWORD })).status).toBe(200)
 
     const saved = await c.request('PUT', '/api/settings/numbers', {
-      customPrefix: '866887046',
+      customPrefix: 'DEMO-',
       sequentialSuffix: '78299',
       password: PASSWORD,
       confirmPassword: PASSWORD,
     })
-    expect(saved).toMatchObject({ status: 200, body: { customCode: '86688704678299', startingNumber: 78299, prefix: '866887046' } })
+    expect(saved).toMatchObject({ status: 200, body: { customCode: 'DEMO-00078299', startingNumber: 78299, prefix: 'DEMO-' } })
     expect((await c.request('GET', '/api/settings/numbers')).body).toMatchObject(saved.body)
   })
 
@@ -341,45 +341,45 @@ describe('number settings', () => {
     expect(invalid.status).toBe(400)
 
     const mismatch = await c.request('PUT', '/api/settings/numbers', {
-      customPrefix: '866887046', sequentialSuffix: '78299', password: PASSWORD, confirmPassword: 'different',
+      customPrefix: 'DEMO-', sequentialSuffix: '78299', password: PASSWORD, confirmPassword: 'different',
     })
     expect(mismatch.status).toBe(400)
 
     const numericPrefix = await c.request('PUT', '/api/settings/numbers', {
       customPrefix: '866887046', sequentialSuffix: '78299', password: PASSWORD, confirmPassword: PASSWORD,
     })
-    expect(numericPrefix).toMatchObject({ status: 200, body: { customCode: '86688704678299' } })
+    expect(numericPrefix.status).toBe(400)
   })
 
-  it('migrates the legacy DEMO- prefix and keeps the cursor', async () => {
-    await writeFile(numberSettingsFile, JSON.stringify({ customPrefix: 'DEMO-', sequentialSuffix: '77339', nextCursor: 77357 }))
+  it('replaces a numeric prefix in saved data with DEMO- and keeps the cursor', async () => {
+    await writeFile(numberSettingsFile, JSON.stringify({ customPrefix: '866887046', sequentialSuffix: '77339', nextCursor: 77357 }))
     const c = (await start()).client()
     const pair = await c.request('POST', '/api/generator/pair')
-    expect(pair.body.numbers).toEqual(['86688704677357', '86688704677358'])
-    expect(JSON.parse(await readFile(numberSettingsFile, 'utf8')).customPrefix).toBe('866887046')
+    expect(pair.body.numbers).toEqual(['DEMO-00077357', 'DEMO-00077358'])
+    expect(JSON.parse(await readFile(numberSettingsFile, 'utf8')).customPrefix).toBe('DEMO-')
   })
 
   it('issues sequential numbers from the saved starting value', async () => {
     const c = (await start()).client()
     await c.login()
     await c.request('PUT', '/api/settings/numbers', {
-      customPrefix: '866887046', sequentialSuffix: '78299', password: PASSWORD, confirmPassword: PASSWORD,
+      customPrefix: 'DEMO-', sequentialSuffix: '78299', password: PASSWORD, confirmPassword: PASSWORD,
     })
     const first = await c.request('POST', '/api/generator/pair')
     const second = await c.request('POST', '/api/generator/pair')
-    expect(first.body.numbers).toEqual(['86688704678299', '86688704678300'])
-    expect(second.body.numbers).toEqual(['86688704678301', '86688704678302'])
+    expect(first.body.numbers).toEqual(['DEMO-00078299', 'DEMO-00078300'])
+    expect(second.body.numbers).toEqual(['DEMO-00078301', 'DEMO-00078302'])
   })
 
   it('persists number settings and resets them to defaults', async () => {
     const c = (await start()).client()
     await c.login()
     await c.request('PUT', '/api/settings/numbers', {
-      customPrefix: '866887046', sequentialSuffix: '79000', password: PASSWORD, confirmPassword: PASSWORD,
+      customPrefix: 'DEMO-', sequentialSuffix: '79000', password: PASSWORD, confirmPassword: PASSWORD,
     })
     expect(JSON.parse(await readFile(numberSettingsFile, 'utf8')).startingNumber).toBe(79000)
 
     const reset = await c.request('POST', '/api/settings/numbers/reset', { password: PASSWORD, confirmPassword: PASSWORD })
-    expect(reset).toMatchObject({ status: 200, body: { customCode: '86688704678299', startingNumber: 78299, prefix: '866887046' } })
+    expect(reset).toMatchObject({ status: 200, body: { customCode: 'DEMO-00078299', startingNumber: 78299, prefix: 'DEMO-' } })
   })
 })

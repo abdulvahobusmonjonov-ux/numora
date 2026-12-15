@@ -3,37 +3,39 @@ import { _SETTINGS_KEY, formatIdentifier, formatPairForClipboard, getSettings, n
 
 beforeEach(() => localStorage.clear())
 
-describe('fictional test identifier format', () => {
-  it('uses the 866887046 prefix with a 5-digit sequential suffix', () => {
-    expect(formatIdentifier(78299)).toBe('86688704678299')
+describe('fictional DEMO identifier format', () => {
+  it('uses a DEMO- prefix with 8 zero-padded digits', () => {
+    expect(formatIdentifier(78299)).toBe('DEMO-00078299')
   })
 
   it('never produces an all-digit, IMEI-like value', () => {
     for (let value = SEQUENCE_START; value < SEQUENCE_START + 100; value += 1) {
       const code = formatIdentifier(value)
-      expect(code).toMatch(/^\d{14}$/)
-      expect(code).not.toMatch(/^\d{15}$/)
+      expect(code).toMatch(/^[A-Z]{2,12}-\d{8}$/)
+      expect(code).not.toMatch(/^\d+$/)
     }
   })
 
-  it('migrates the former DEMO- prefix to the requested numeric prefix', () => {
-    localStorage.setItem(_SETTINGS_KEY, JSON.stringify({ customPrefix: 'DEMO-', sequentialSuffix: '78299' }))
-    expect(getSettings().customPrefix).toBe('866887046')
-    expect(formatIdentifier(78299)).toBe('86688704678299')
+  it('falls back to DEMO- when saved settings hold a numeric prefix', () => {
+    localStorage.setItem(_SETTINGS_KEY, JSON.stringify({ customPrefix: '866887046', sequentialSuffix: '78299' }))
+    expect(getSettings().customPrefix).toBe('DEMO-')
+    expect(formatIdentifier(78299)).toBe('DEMO-00078299')
   })
 
-  it('accepts another fictional letter prefix', () => {
+  it('accepts another fictional letter prefix and rejects a numeric one', () => {
+    saveSettings({ customPrefix: 'TEST-', sequentialSuffix: '00042' })
+    expect(formatIdentifier(42)).toBe('TEST-00000042')
     saveSettings({ customPrefix: '123456789', sequentialSuffix: '00042' })
-    expect(formatIdentifier(42)).toBe('12345678900042')
+    expect(formatIdentifier(42)).toBe('DEMO-00000042')
   })
 
-  it('parses and converts older DEMO records to the current numeric format', () => {
+  it('parses and converts older numeric records to the fictional format', () => {
     expect(parseIdentifier('DEMO-00078299')).toBe(78299)
-    expect(normalizeIdentifier('DEMO-00078299')).toBe('86688704678299')
-    expect(normalizeIdentifier('86688704678299')).toBe('86688704678299')
+    expect(normalizeIdentifier('DEMO-00078299')).toBe('DEMO-00078299')
+    expect(normalizeIdentifier('86688704678299')).toBe('DEMO-00078299')
   })
 
   it('formats two identifiers on separate lines', () => {
-    expect(formatPairForClipboard({ a: '86688704678299', b: '86688704678300' })).toBe('86688704678299\n86688704678300')
+    expect(formatPairForClipboard({ a: 'DEMO-00078299', b: 'DEMO-00078300' })).toBe('DEMO-00078299\nDEMO-00078300')
   })
 })

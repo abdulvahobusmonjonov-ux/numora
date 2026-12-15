@@ -35,7 +35,7 @@ async function loadApp() {
 }
 
 const card = () => screen.getByRole('region', { name: 'Current pair' })
-const shown = () => within(card()).getAllByLabelText(/^\d{14}$/).map((element) => element.getAttribute('aria-label'))
+const shown = () => within(card()).getAllByLabelText(/^DEMO-\d{8}$/).map((element) => element.getAttribute('aria-label'))
 const openConsumed = async () => {
   fireEvent.click(screen.getAllByRole('button', { name: /Consumed/ })[0])
   await screen.findByRole('heading', { name: 'Consumed' })
@@ -52,16 +52,16 @@ describe('authenticated test-code dashboard', () => {
     await loadApp()
     expect(screen.getAllByText('IMEI').length).toBeGreaterThan(0)
     expect(screen.getAllByRole('button', { name: /Generator/ }).length).toBeGreaterThan(0)
-    expect(shown()).toEqual(['86688704678299', '86688704678300'])
+    expect(shown()).toEqual(['DEMO-00078299', 'DEMO-00078300'])
   })
 
   it('copies individual DEMO identifiers and COPY BOTH correctly', async () => {
     const user = userEvent.setup()
     await loadApp()
     await user.click(screen.getByRole('button', { name: 'Copy code A' }))
-    expect(clipboard).toEqual(['86688704678299'])
+    expect(clipboard).toEqual(['DEMO-00078299'])
     await user.click(screen.getByRole('button', { name: /COPY BOTH/ }))
-    expect(clipboard.at(-1)).toBe('86688704678299\n86688704678300')
+    expect(clipboard.at(-1)).toBe('DEMO-00078299\nDEMO-00078300')
   })
 
   it('clears consumed DEMO history only after confirmation', async () => {
@@ -81,7 +81,7 @@ describe('authenticated test-code dashboard', () => {
     await openConsumed()
     const search = screen.getByRole('searchbox', { name: 'Search consumed codes' })
     await user.type(search, '78300')
-    expect(screen.getAllByLabelText(/^\d{14}$/)).toHaveLength(1)
+    expect(screen.getAllByLabelText(/^DEMO-\d{8}$/)).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
     expect(search).toHaveValue('')
   })

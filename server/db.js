@@ -117,7 +117,7 @@ export async function initDatabase(pool, { adminFile, numberSettingsFile } = {})
       numberSettingsImported = Boolean(saved) && result.rowCount === 1
     }
 
-    // Migrate old DEMO- prefixes without resetting the saved suffix or cursor.
+    // Replace any non-fictional (e.g. numeric) prefix with DEMO- without resetting the saved suffix or cursor.
     const { rows: savedSettings } = await client.query('SELECT custom_prefix FROM number_settings WHERE slot = 1')
     if (savedSettings[0] && !PREFIX_PATTERN.test(savedSettings[0].custom_prefix)) {
       await client.query('UPDATE number_settings SET custom_prefix = $1, updated_at = now() WHERE slot = 1', [DEFAULT_NUMBER_SETTINGS.customPrefix])

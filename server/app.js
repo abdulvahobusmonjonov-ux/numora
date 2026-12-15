@@ -256,7 +256,7 @@ export function createApp({ store, numberSettingsStore, sessionSecret, productio
       customPrefix = customPrefix.trim().toUpperCase()
       sequentialSuffix = sequentialSuffix.trim()
       if (!PREFIX_PATTERN.test(customPrefix)) {
-        return res.status(400).json({ error: 'Prefix must contain exactly 9 digits, e.g. 866887046.' })
+        return res.status(400).json({ error: 'Prefix must be 2–12 letters followed by a hyphen, e.g. DEMO-.' })
       }
       if (!/^\d{5}$/.test(sequentialSuffix)) {
         return res.status(400).json({ error: 'Sequential suffix must contain exactly 5 digits.' })

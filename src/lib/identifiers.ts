@@ -1,4 +1,11 @@
-/** Fictional test identifiers: a 9-digit configurable prefix plus a 5-digit sequence. */
+/**
+ * Fictional DEMO test identifiers: a letter prefix ending in "-" plus 8
+ * zero-padded digits, e.g. DEMO-00078299, DEMO-00078300, ...
+ *
+ * The letter prefix and hyphen ensure these values can never be real numeric
+ * device IMEI numbers. The server enforces the same format
+ * (server/numberSettingsStore.js).
+ */
 export interface NumberSettings {
   customPrefix: string
   sequentialSuffix: string
@@ -8,11 +15,11 @@ export interface NumberSettings {
   prefix: string
 }
 
-export const DEFAULT_PREFIX = '866887046'
-export const PREFIX_PATTERN = /^\d{9}$/
-const DIGITS = 5
+export const DEFAULT_PREFIX = 'DEMO-'
+export const PREFIX_PATTERN = /^[A-Z]{2,12}-$/
+const DIGITS = 8
 
-/** Returns the configured numeric test prefix, or the safe project default. */
+/** Returns the configured fictional letter prefix, or DEMO-. */
 export const sanitizePrefix = (prefix: unknown): string =>
   typeof prefix === 'string' && PREFIX_PATTERN.test(prefix) ? prefix : DEFAULT_PREFIX
 
@@ -37,7 +44,7 @@ export function getSettings(): NumberSettings {
     const stored = window.localStorage.getItem(_SETTINGS_KEY)
     if (!stored) return DEFAULT__SETTINGS
     const parsed = JSON.parse(stored) as Partial<NumberSettings>
-    // Older saved data may hold a DEMO- prefix; use the current numeric default.
+    // Older saved data may hold a numeric prefix; it is replaced with DEMO-.
     const customPrefix = sanitizePrefix(typeof parsed.customPrefix === 'string' ? parsed.customPrefix : parsed.prefix)
     const sequentialSuffix = typeof parsed.sequentialSuffix === 'string'
       ? parsed.sequentialSuffix.padStart(5, '0').slice(-5)
@@ -85,7 +92,7 @@ export function parseIdentifier(code: string): number | null {
 /** Converts a code saved in an older format to the current fictional format. */
 export function normalizeIdentifier(code: string): string {
   const prefix = getSettings().customPrefix
-  if (code.startsWith(prefix) && /^\d{14}$/.test(code)) return code
+  if (code.startsWith(prefix) && /^[A-Z]{2,12}-\d{8}$/.test(code)) return code
   const value = parseIdentifier(code)
   return value === null ? code : formatIdentifier(value)
 }
