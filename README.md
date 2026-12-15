@@ -99,18 +99,32 @@ Use the Blueprint in `render.yaml`, or create a Web Service manually with:
 | Health check path | `/api/health` |
 | Instance type | Free (no disk needed) |
 
-Environment variables:
+### Render Environment Variables
 
-| Variable | Value |
-|---|---|
-| `NODE_ENV` | `production` |
-| `DATABASE_URL` | Neon connection string — secret, set in the dashboard (the server refuses to start in production without it or `DATA_DIR`) |
-| `SESSION_SECRET` | long random value (Blueprint generates one) |
-| `INITIAL_SUPER_ADMIN_USERNAME` | first admin username |
-| `INITIAL_SUPER_ADMIN_PASSWORD` | first admin password, 12+ characters |
-| `TRUST_PROXY` | `1` (see "Proxy hops") |
+For the included `render.yaml` Blueprint, open the `numora-api` Web Service in Render and go to **Environment**. Set or confirm the following variables. Render marks `sync: false` values for you to enter in its dashboard; never add real credentials to this README or to Git.
 
-`PORT` is set by Render automatically; the server binds `0.0.0.0` in production.
+#### Required for the included Free-plan Blueprint
+
+| Variable | Value / purpose | Where to get it |
+|---|---|---|
+| `NODE_ENV` | `production`; enables production cookie, host, and storage behavior. | Enter this exact value. The Blueprint sets it. |
+| `DATABASE_URL` | PostgreSQL connection string used to persist the Super Admin and Number Settings. Required for this Blueprint; without it the app requires `DATA_DIR` on a persistent disk. | Create a PostgreSQL database (the documented setup uses Neon) and copy its connection string. Use the pooled connection string if the provider offers one, with `postgresql://` or `postgres://` and TLS enabled (Neon URLs normally include `?sslmode=require`). Add it as a secret in Render; do not paste it in GitHub or this file. |
+| `SESSION_SECRET` | Random secret of at least 32 characters used to sign the session cookie. | Let the Blueprint generate it (`generateValue: true`). If entering manually, generate a fresh random value and keep it private. |
+| `INITIAL_SUPER_ADMIN_USERNAME` | Username to create the first Super Admin if the database has no admin yet. | Choose a username 3–64 characters long using letters, numbers, `.`, `_`, or `-`. |
+| `INITIAL_SUPER_ADMIN_PASSWORD` | Initial Super Admin password; only used if the database has no admin yet. It is stored as a bcrypt hash, not plain text. | Choose a unique password of at least 12 characters. Enter it as a secret in Render; do not commit it. |
+
+The two `INITIAL_SUPER_ADMIN_*` values are required when bootstrapping a new database. Once a Super Admin exists, the server ignores them; changing them later does not change the stored account. If importing an existing admin with `npm run db:migrate`, the values are not needed for that existing account.
+
+#### Optional or Render-provided variables
+
+| Variable | When to set it | Value / source |
+|---|---|---|
+| `TRUST_PROXY` | Optional override. The Blueprint explicitly sets it; if omitted, production defaults to `1`. | Keep `1` for the standard Render proxy setup. See [Proxy hops](#proxy-hops) before changing it. |
+| `DATA_DIR` | Alternative to `DATABASE_URL`, only when you attach a persistent disk. Not suitable for the included Free plan, which has no disk. | Set to the mounted disk path, such as `/var/data`, and ensure the disk is mounted there. The app stores JSON files in that directory. |
+| `PORT` | Do not set manually for a normal Render Web Service. | Render supplies the listening port automatically. |
+| `HOST` | Usually do not set. | The app defaults to `0.0.0.0` in production, as Render requires. |
+
+The included Blueprint already sets `NODE_ENV`, `TRUST_PROXY`, and a generated `SESSION_SECRET`; enter `DATABASE_URL` and the initial Super Admin credentials when Render prompts for them. Do not configure both storage backends expecting them to sync: when `DATABASE_URL` is set, PostgreSQL is used and `DATA_DIR` is ignored.
 
 If the database has no Super Admin, one is created **once**, on the first start, as a bcrypt hash in the
 `super_admin` table. After that, the `INITIAL_SUPER_ADMIN_*` variables are ignored (you can delete them), and
