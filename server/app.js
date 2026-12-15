@@ -86,7 +86,15 @@ export function createApp({ store, numberSettingsStore, sessionSecret, productio
   async function requireAuth(req, res, next) {
     try {
       const admin = req.session.userId ? await store.read() : null
-      if (!admin || admin.id !== req.session.userId) {
+      const authVersion = admin ? `${admin.updatedAt}:${admin.passwordHash}` : null
+      if (!admin || admin.id !== req.session.userId || req.session.authVersion !== authVersion) {
+        if (req.session.userId) {
+          return req.session.destroy((error) => {
+            if (error) return next(error)
+            res.clearCookie('numora.sid', { httpOnly: true, sameSite: 'strict', secure: production })
+            res.status(401).json({ error: 'Authentication required.' })
+          })
+        }
         return res.status(401).json({ error: 'Authentication required.' })
       }
       req.admin = admin
@@ -136,6 +144,7 @@ export function createApp({ store, numberSettingsStore, sessionSecret, productio
       req.session.regenerate((error) => {
         if (error) return next(error)
         req.session.userId = admin.id
+        req.session.authVersion = `${admin.updatedAt}:${admin.passwordHash}`
         req.session.save((saveError) => {
           if (saveError) return next(saveError)
           res.json({ user: publicUser(admin) })
@@ -193,7 +202,13 @@ export function createApp({ store, numberSettingsStore, sessionSecret, productio
       const changes = { username: nextUsername }
       if (newPassword) changes.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS)
       const updated = await store.update(changes)
-      res.json({ username: updated.username })
+      // Bind sessions to the current credential revision. This refreshes the
+      // current session while causing every other session to be rejected.
+      req.session.authVersion = `${updated.updatedAt}:${updated.passwordHash}`
+      req.session.save((saveError) => {
+        if (saveError) return next(saveError)
+        res.json({ username: updated.username })
+      })
     } catch (error) {
       next(error)
     }

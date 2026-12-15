@@ -236,6 +236,24 @@ describe('settings', () => {
     expect((await client().login(USER, 'brand-new-password-456')).status).toBe(200)
   })
 
+  it('invalidates other sessions after changing the password but keeps the changing session active', async () => {
+    const { client } = await start()
+    const changingSession = client()
+    const otherSession = client()
+    await changingSession.login()
+    await otherSession.login()
+
+    const res = await changeCredentials(changingSession, {
+      currentPassword: PASSWORD,
+      newPassword: 'new-secure-password-789',
+      confirmPassword: 'new-secure-password-789',
+    })
+    expect(res.status).toBe(200)
+    expect((await changingSession.request('GET', '/api/auth/session')).status).toBe(200)
+    expect((await otherSession.request('GET', '/api/auth/session')).status).toBe(401)
+    expect((await client().login(USER, 'new-secure-password-789')).status).toBe(200)
+  })
+
   it('requires the correct current password', async () => {
     const c = (await start()).client()
     await c.login()

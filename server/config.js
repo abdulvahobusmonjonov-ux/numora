@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 export const EXAMPLE_PASSWORD = 'change-this-password-123'
 export const EXAMPLE_SECRET = 'replace-with-a-long-random-local-secret'
 export const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,64}$/
+const MAX_PASSWORD_BYTES = 72
 
 const LOCAL_DATA_DIR = fileURLToPath(new URL('../data', import.meta.url))
 
@@ -84,6 +85,9 @@ export function validateInitialAdmin({ username, password }) {
   }
   if (!password || password === EXAMPLE_PASSWORD || password.length < 12) {
     throw new ConfigError('INITIAL_SUPER_ADMIN_PASSWORD must be set to your own password of at least 12 characters.')
+  }
+  if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+    throw new ConfigError('INITIAL_SUPER_ADMIN_PASSWORD must be no more than 72 UTF-8 bytes.')
   }
   return { username, password }
 }

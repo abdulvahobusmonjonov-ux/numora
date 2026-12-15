@@ -66,5 +66,6 @@ describe('validateInitialAdmin', () => {
     expect(() => validateInitialAdmin({ username: 'x', password: 'a-strong-password-1' })).toThrow(/USERNAME/)
     expect(() => validateInitialAdmin({ username: 'superadmin', password: EXAMPLE_PASSWORD })).toThrow(/PASSWORD/)
     expect(() => validateInitialAdmin({ username: 'superadmin', password: 'short' })).toThrow(/PASSWORD/)
+    expect(() => validateInitialAdmin({ username: 'superadmin', password: 'a'.repeat(73) })).toThrow(/72 UTF-8 bytes/)
   })
 })

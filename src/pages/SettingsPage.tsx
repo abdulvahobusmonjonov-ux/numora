@@ -31,6 +31,10 @@ export function SettingsPage({ user, onLogout }: { user: AuthUser; onLogout: () 
       setMessage({ tone: 'error', text: 'New password must be at least 12 characters.' });
       return;
     }
+    if (newPassword && new TextEncoder().encode(newPassword).length > 72) {
+      setMessage({ tone: 'error', text: 'New password must be no more than 72 UTF-8 bytes.' });
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setMessage({ tone: 'error', text: 'New password confirmation does not match.' });
       return;
@@ -50,7 +54,12 @@ export function SettingsPage({ user, onLogout }: { user: AuthUser; onLogout: () 
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setMessage({ tone: 'success', text: 'Credentials updated successfully.' });
+      setMessage({
+        tone: 'success',
+        text: newPassword
+          ? 'Credentials updated successfully. Other active sessions have been signed out.'
+          : 'Credentials updated successfully.',
+      });
     } catch (error) {
       setMessage({ tone: 'error', text: error instanceof Error ? error.message : 'Could not update credentials.' });
     } finally {
@@ -114,6 +123,7 @@ export function SettingsPage({ user, onLogout }: { user: AuthUser; onLogout: () 
                 placeholder="Leave blank to keep current"
                 className="h-11 w-full rounded-xl border border-white/[0.08] bg-ink-950/50 px-4 text-sm text-ink-100 outline-none placeholder:text-ink-400 focus:border-brand-400/50 focus:ring-2 focus:ring-brand-500/10"
               />
+              <p className="mt-2 text-xs text-ink-400">Use at least 12 characters (maximum 72 UTF-8 bytes).</p>
             </div>
             <div>
               <label htmlFor="confirm-password" className="mb-2 block text-xs font-medium text-ink-300">
