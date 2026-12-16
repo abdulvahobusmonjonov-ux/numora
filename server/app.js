@@ -20,9 +20,10 @@ const passwordTooLong = (value) => Buffer.byteLength(value, 'utf8') > MAX_PASSWO
 
 /**
  * Builds the Express app. Kept separate from the listener so it can be tested.
- * @param {{ store: ReturnType<import('./adminStore.js').createAdminStore>, numberSettingsStore?: ReturnType<import('./numberSettingsStore.js').createNumberSettingsStore>, sessionSecret: string, production?: boolean, trustProxy?: number, loginLimit?: number }} options
+ * sessionStore: shared session store (PostgreSQL in production / on Vercel); omitted → in-memory (local JSON mode, tests).
+ * @param {{ store: ReturnType<import('./adminStore.js').createAdminStore>, numberSettingsStore?: ReturnType<import('./numberSettingsStore.js').createNumberSettingsStore>, sessionStore?: import('express-session').Store, sessionSecret: string, production?: boolean, trustProxy?: number, loginLimit?: number }} options
  */
-export function createApp({ store, numberSettingsStore, sessionSecret, production = false, trustProxy = production ? 1 : 0, loginLimit = 5 }) {
+export function createApp({ store, numberSettingsStore, sessionStore, sessionSecret, production = false, trustProxy = production ? 1 : 0, loginLimit = 5 }) {
   let fallbackNumberSettings = { ...DEFAULT_NUMBER_SETTINGS }
   const numberStore = numberSettingsStore ?? {
     read: async () => ({ ...fallbackNumberSettings }),
@@ -44,7 +45,7 @@ export function createApp({ store, numberSettingsStore, sessionSecret, productio
   }
 
   const app = express()
-  // Needed behind Render/Vercel so req.secure (Secure cookies) and req.ip (rate limiting) are correct.
+  // Needed behind Vercel's proxy so req.secure (Secure cookies) and req.ip (rate limiting) are correct.
   if (trustProxy > 0) app.set('trust proxy', trustProxy)
 
   app.use(helmet())
@@ -53,6 +54,7 @@ export function createApp({ store, numberSettingsStore, sessionSecret, productio
     session({
       name: 'numora.sid',
       secret: sessionSecret,
+      ...(sessionStore ? { store: sessionStore } : {}),
       resave: false,
       saveUninitialized: false,
       rolling: true,
@@ -109,7 +111,7 @@ export function createApp({ store, numberSettingsStore, sessionSecret, productio
     next()
   }
 
-  // Public health check for Render. Also confirms the admin data file is readable.
+  // Public health check. Also confirms the admin store (JSON file or database) is readable.
   app.get('/api/health', async (_req, res) => {
     try {
       const admin = await store.read()

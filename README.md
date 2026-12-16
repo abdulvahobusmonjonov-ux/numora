@@ -61,91 +61,64 @@ The app runs through Vite and proxies `/api` requests to the local Express serve
 
 The initial Super Admin is created once and stored as a bcrypt password hash in `data/admin.json`. Restarting the app does not reset changed credentials. Keep `.env` private and do not commit `data/admin.json`.
 
-## Deployment (GitHub → Vercel + Render Free + Neon)
+## Deployment (GitHub → Vercel + Neon)
 
 ```
-Browser ──HTTPS──> Vercel (static React app)
-                     └─ rewrite /api/* ──HTTPS──> Render Free (Express API) ──TLS──> Neon PostgreSQL
+Browser ──HTTPS──> Vercel ─┬─ static React app (dist/, built by Vite)
+                           └─ /api/* ──rewrite──> Vercel Function api/index.js (Express) ──TLS──> Neon PostgreSQL
 ```
 
-Storage is chosen by `DATABASE_URL`: set → PostgreSQL (tables `super_admin` and `number_settings`,
-created automatically on start); unset → JSON files in `./data` (local development and tests).
+- The whole Express API runs as **one Vercel Function**, `api/index.js`. It exports a request handler and never
+  calls `app.listen()`. `vercel.json` rewrites every `/api/<path>` to that function (passing `<path>` as
+  `?__path=`, which `server/vercelHandler.js` turns back into the original URL before Express routes it).
+- The frontend calls relative URLs (`/api/...`), so browser, cookie and API share one domain: no CORS, and the
+  session cookie is first-party (`HttpOnly; Secure; SameSite=Strict`).
+- Everything lives in Neon: tables `super_admin`, `number_settings` and `user_sessions` (login sessions). Tables
+  are created if missing on the first request of each function instance; existing rows are never reset.
+  Sessions are stored in PostgreSQL, so a login stays valid across function instances and redeploys.
+- Locally nothing changes: `npm run dev` starts Vite and `server/index.js` (with `app.listen`). Without
+  `DATABASE_URL` it uses `./data/*.json`; with `DATABASE_URL` it uses that database.
 
-### 0. Neon (database) and one-time data import
+### 1. Neon
 
-1. Create a Neon project and copy its connection string (it ends in `?sslmode=require`).
-2. Optional: copy your current local account and Number Settings into Neon. Set the URL **in the shell
-   only** — never in `.env`, or local development would use the production database:
+Use the existing Neon project; nothing is reset. Copy its **pooled** connection string (host contains
+`-pooler`, URL ends in `?sslmode=require`). To copy a local account and settings into an *empty* database
+once, see `npm run db:migrate` (it never overwrites existing rows).
 
-   ```powershell
-   $env:DATABASE_URL = '<Neon connection string>'; npm run db:migrate; Remove-Item Env:DATABASE_URL
-   ```
+### 2. Vercel environment variables
 
-   This creates the tables and copies `data/admin.json` (bcrypt hash only) and `data/number-settings.json`
-   into empty tables. It never overwrites rows that exist and never changes or deletes the JSON files, so it
-   is safe to run again. If you skip it, Render creates the admin from `INITIAL_SUPER_ADMIN_*` on first start.
+Project → Settings → Environment Variables. Never put these values in Git.
 
-The browser only ever talks to the Vercel domain. `vercel.json` forwards `/api/*` to Render, so the
-session cookie is first-party (`HttpOnly; Secure; SameSite=Strict`, no `Domain`) and no CORS is needed.
-
-### 1. Render (API) — deploy this first
-
-Use the Blueprint in `render.yaml`, or create a Web Service manually with:
-
-| Setting | Value |
-|---|---|
-| Build command | `npm ci` |
-| Start command | `npm start` |
-| Health check path | `/api/health` |
-| Instance type | Free (no disk needed) |
-
-### Render Environment Variables
-
-For the included `render.yaml` Blueprint, open the `numora-api` Web Service in Render and go to **Environment**. Set or confirm the following variables. Render marks `sync: false` values for you to enter in its dashboard; never add real credentials to this README or to Git.
-
-#### Required for the included Free-plan Blueprint
-
-| Variable | Value / purpose | Where to get it |
+| Variable | Environments | Notes |
 |---|---|---|
-| `NODE_ENV` | `production`; enables production cookie, host, and storage behavior. | Enter this exact value. The Blueprint sets it. |
-| `DATABASE_URL` | PostgreSQL connection string used to persist the Super Admin and Number Settings. Required for this Blueprint; without it the app requires `DATA_DIR` on a persistent disk. | Create a PostgreSQL database (the documented setup uses Neon) and copy its connection string. Use the pooled connection string if the provider offers one, with `postgresql://` or `postgres://` and TLS enabled (Neon URLs normally include `?sslmode=require`). Add it as a secret in Render; do not paste it in GitHub or this file. |
-| `SESSION_SECRET` | Random secret of at least 32 characters used to sign the session cookie. | Let the Blueprint generate it (`generateValue: true`). If entering manually, generate a fresh random value and keep it private. |
-| `INITIAL_SUPER_ADMIN_USERNAME` | Username to create the first Super Admin if the database has no admin yet. | Choose a username 3–64 characters long using letters, numbers, `.`, `_`, or `-`. |
-| `INITIAL_SUPER_ADMIN_PASSWORD` | Initial Super Admin password; only used if the database has no admin yet. It is stored as a bcrypt hash, not plain text. | Choose a unique password of at least 12 characters. Enter it as a secret in Render; do not commit it. |
+| `DATABASE_URL` | Production (and Preview, if you use previews) | Neon pooled connection string. Secret. Preview deployments share the same database unless you give Preview a separate Neon branch. |
+| `SESSION_SECRET` | Production, Preview | Random, 32+ characters. Changing it signs everyone out. |
+| `INITIAL_SUPER_ADMIN_USERNAME` | Production (only if the database has no admin yet) | Ignored once a Super Admin exists. |
+| `INITIAL_SUPER_ADMIN_PASSWORD` | Production (only if the database has no admin yet) | 12+ characters, max 72 bytes; stored only as a bcrypt hash. Can be removed after the first start. |
 
-The two `INITIAL_SUPER_ADMIN_*` values are required when bootstrapping a new database. Once a Super Admin exists, the server ignores them; changing them later does not change the stored account. If importing an existing admin with `npm run db:migrate`, the values are not needed for that existing account.
+Not needed: `NODE_ENV` (Production/Preview deployments automatically use production settings), `TRUST_PROXY`
+(defaults to 1 hop, Vercel's proxy), `PORT`, `HOST`, `DATA_DIR`.
 
-#### Optional or Render-provided variables
+### 3. Deploy from GitHub
 
-| Variable | When to set it | Value / source |
-|---|---|---|
-| `TRUST_PROXY` | Optional override. The Blueprint explicitly sets it; if omitted, production defaults to `1`. | Keep `1` for the standard Render proxy setup. See [Proxy hops](#proxy-hops) before changing it. |
-| `DATA_DIR` | Alternative to `DATABASE_URL`, only when you attach a persistent disk. Not suitable for the included Free plan, which has no disk. | Set to the mounted disk path, such as `/var/data`, and ensure the disk is mounted there. The app stores JSON files in that directory. |
-| `PORT` | Do not set manually for a normal Render Web Service. | Render supplies the listening port automatically. |
-| `HOST` | Usually do not set. | The app defaults to `0.0.0.0` in production, as Render requires. |
+1. Commit and push to `main`.
+2. In Vercel: Add New → Project → import the GitHub repository. Framework, install command
+   (`npm ci --include=dev --include=optional`), build (`npm run build`) and output (`dist`) come from `vercel.json`.
+3. Add the environment variables above, then deploy (or redeploy after adding them).
 
-The included Blueprint already sets `NODE_ENV`, `TRUST_PROXY`, and a generated `SESSION_SECRET`; enter `DATABASE_URL` and the initial Super Admin credentials when Render prompts for them. Do not configure both storage backends expecting them to sync: when `DATABASE_URL` is set, PostgreSQL is used and `DATA_DIR` is ignored.
+### 4. Verify
 
-If the database has no Super Admin, one is created **once**, on the first start, as a bcrypt hash in the
-`super_admin` table. After that, the `INITIAL_SUPER_ADMIN_*` variables are ignored (you can delete them), and
-credential changes made in Settings survive restarts and redeploys because they live in Neon.
-
-Render Free sleeps after about 15 minutes without traffic; the first request afterwards takes a while to wake it.
-
-### 2. Vercel (frontend)
-
-1. In `vercel.json`, replace `REPLACE-WITH-YOUR-RENDER-SERVICE.onrender.com` with your Render service URL.
-2. Import the GitHub repository in Vercel. Framework, build command (`npm run build`) and output (`dist`)
-   are read from `vercel.json`. No environment variables are needed on Vercel.
-
-### Proxy hops
-
-`TRUST_PROXY=1` trusts only Render's load balancer. That is what makes `Secure` cookies work, and it cannot
-be spoofed by clients. Because all logins arrive through Vercel, the login rate limit then applies to all
-users together (5 failed attempts per 15 minutes), which is a safe default for a single-admin app.
+1. `https://<your-app>.vercel.app/api/health` → `{"status":"ok","adminConfigured":true}`.
+2. Log in, reload the page (still logged in), log out (logged out).
+3. Settings: change the password; other sessions are signed out, the current one stays.
+4. Number Settings: save; Generator shows `DEMO-…` codes continuing from the saved number.
+5. Function logs (Vercel → Deployments → Functions) show no `[api] Startup failed` lines.
 
 ### Notes
 
-- Sessions are kept in memory: a restart, redeploy or Render Free sleep signs the admin out (credentials are unaffected).
+- The login rate limiter counts per function instance (memory), so on Vercel the limit is per instance, not global.
 - Never commit `.env`, `data/admin.json`, `data/number-settings.json` or a database URL; the files are in `.gitignore`.
+- A `DATABASE_URL` in your local `.env` makes `npm run dev` use that database — use a separate Neon branch for
+  local work, not production.
 - `npm test` uses JSON files in a temp folder and an in-memory Postgres emulator (pg-mem); it never needs `DATABASE_URL`.
+- `render.yaml` is no longer used by this setup.

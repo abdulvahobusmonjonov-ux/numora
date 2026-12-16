@@ -30,6 +30,13 @@ export const SCHEMA = [
     next_cursor       integer NOT NULL CHECK (next_cursor >= 0 AND next_cursor < 100000),
     updated_at        timestamptz NOT NULL DEFAULT now()
   )`,
+  // Login sessions (server/pgSessionStore.js), shared by all server / Vercel Function instances.
+  `CREATE TABLE IF NOT EXISTS user_sessions (
+    sid    text PRIMARY KEY,
+    sess   text NOT NULL,
+    expire timestamptz NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS user_sessions_expire_idx ON user_sessions (expire)',
 ]
 
 /** Returns a short, credential-free description of a database error. */
@@ -39,15 +46,19 @@ export const describeDbError = (error) => error?.code || error?.name || 'unknown
  * Creates a connection pool. TLS with certificate verification is used for
  * every non-local host unless the URL sets its own sslmode (Neon URLs include
  * sslmode=require).
+ *
+ * serverless (Vercel Functions): every instance has its own pool, so keep it
+ * small and close idle connections quickly (Vercel suggests a short idle
+ * timeout such as five seconds; see api/index.js for attachDatabasePool).
  */
-export function createPool(databaseUrl) {
+export function createPool(databaseUrl, { serverless = false } = {}) {
   const { hostname, searchParams } = new URL(databaseUrl)
   const local = ['localhost', '127.0.0.1', '::1'].includes(hostname)
   const pool = new pg.Pool({
     connectionString: databaseUrl,
     ssl: local || searchParams.has('sslmode') ? undefined : { rejectUnauthorized: true },
-    max: 5,
-    idleTimeoutMillis: 30_000,
+    max: serverless ? 3 : 5,
+    idleTimeoutMillis: serverless ? 5_000 : 30_000,
     connectionTimeoutMillis: 10_000,
   })
   // Without a listener an idle-connection error would crash the process.
